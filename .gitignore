@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.streamlit/secrets.toml
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Databases and vector stores
+*.db
+*.sqlite
+*.sqlite3
+chroma_db/
+vector_store/
+
+# Generated data
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Models and caches
+models/
+.cache/
+*.safetensors
+*.gguf
+
+# Logs
+logs/
+*.log
+
+# Temporary files
+tmp/
+temp/
