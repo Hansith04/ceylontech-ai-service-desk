@@ -1,1 +1,6 @@
 test_id,test_type,question,expected_answer,expected_source_ids,expected_tool,expected_action,requires_confirmation
+EMAIL_Q001,normal,"Why can I receive emails but cannot send them?","Check the outgoing SMTP server settings including hostname, port, connection security and authentication.",EMAIL_001,document_search,none,false
+EMAIL_Q002,normal,"How can I make my IMAP messages available offline?","Enable local message synchronization for the required IMAP folders and allow messages to download.",EMAIL_005,document_search,none,false
+EMAIL_Q003,normal,"How do I remove an incorrect saved password in Thunderbird?","Open Password Manager and remove the incorrect saved credential before authenticating again.",EMAIL_010,document_search,none,false
+EMAIL_Q004,normal,"How do I manually configure an IMAP email account?","Enter the incoming IMAP and outgoing SMTP server settings provided by your email provider including ports and connection security.",EMAIL_004,document_search,none,false
+EMAIL_Q005,normal,"How can I identify whether an extension is causing Thunderbird connection problems?","Start Thunderbird in Troubleshoot Mode and retest the connection. If the problem disappears investigate extensions individually.",EMAIL_017,document_search,none,false
