@@ -10,10 +10,10 @@ unique public documents.
 | Hansith | VPN | https://openvpn.net/community-docs/ |
 | Rusandu | Browser | https://support.mozilla.org/en-US/products/firefox |
 | Chamupa | Email | https://support.mozilla.org/en-US/products/thunderbird |
-| Hareelash | Printer | https://openprinting.github.io/cups/ |
-| Keshani | Writer | https://documentation.libreoffice.org/ |
-| Thakshini | Calc and Impress | https://help.libreoffice.org/ |
-| Aroshi | Network | https://help.ubuntu.com/stable/ubuntu-help/ |
+| Hareelash | Printer | https://openprinting.github.io/cups/ <br> https://help.ubuntu.com/stable/ubuntu-help/ |
+| Aroshi | Writer | https://help.libreoffice.org/ <br> https://documentation.libreoffice.org/ |
+| Thakshini | Calc and Impress | https://help.libreoffice.org/ <br> https://documentation.libreoffice.org/ |
+| Keshani | Network and connectivity | https://www.cisco.com/c/en/us/docs/technical-documentation/networking.html |
 
 These are candidate starting sources.
 Each document must be reviewed individually.
