@@ -34,6 +34,8 @@ vector_store/
 # Generated data
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/email_troubleshooting/
+!data/raw/email_troubleshooting/**/*.pdf
 data/processed/*
 !data/processed/.gitkeep
 
