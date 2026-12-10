@@ -17,9 +17,9 @@ Internal target: 3 December 2026.
 | Rusandu | Browser | 20 |
 | Chamupa | Email | 20 |
 | Hareelash | Printer | 20 |
-| Keshani | LibreOffice Writer | 20 |
+| Aroshi | LibreOffice Writer | 20 |
 | Thakshini | LibreOffice Calc and Impress | 20 |
-| Aroshi | Network and Connectivity | 20 |
+| Keshani | Network and Connectivity | 20 |
 
 Proposed individual targets:
 
