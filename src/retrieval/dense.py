@@ -2,7 +2,14 @@
 from pathlib import Path
 
 import chromadb
-from sentence_transformers import SentenceTransformer
+def get_model():
+    """Load the embedding model once. The same model is used for chunks and queries."""
+    global _model
+    if _model is None:
+        from sentence_transformers import SentenceTransformer  # slow import, done only when needed
+
+        _model = SentenceTransformer(MODEL_NAME)
+    return _model
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 COLLECTION_NAME = "chunks"
@@ -10,12 +17,26 @@ COLLECTION_NAME = "chunks"
 _model = None
 
 
-def get_model() -> SentenceTransformer:
+def get_model():
     """Load the embedding model once. The same model is used for chunks and queries."""
     global _model
     if _model is None:
+        from sentence_transformers import SentenceTransformer  # slow import, done only when needed
+
         _model = SentenceTransformer(MODEL_NAME)
     return _model
+
+def release_clients() -> None:
+    """Let go of ChromaDB's cached connections so the index folder can be deleted (needed on Windows)."""
+    import gc
+
+    try:
+        from chromadb.api.client import SharedSystemClient
+
+        SharedSystemClient.clear_system_cache()
+    except Exception:
+        pass  # if this ChromaDB version has no such call, we still try to free memory below
+    gc.collect()
 
 
 def _embed(texts: list[str]) -> list[list[float]]:
