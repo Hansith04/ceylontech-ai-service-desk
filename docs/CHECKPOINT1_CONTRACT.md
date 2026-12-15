@@ -42,6 +42,11 @@ Source registers: data/registers/*.csv
 Only permission-verified documents marked approved
 may enter the real ingestion pipeline.
 
+Valid review_status values are:
+- approved
+- pending
+- rejected
+
 Pending and rejected documents must be excluded.
 
 Preserve existing document IDs and local paths.
@@ -74,6 +79,32 @@ vpn, email, browser, printer, office, network, other.
 
 Preserve actual source URLs and licence evidence.
 
+Document ID prefixes map to services as follows:
+
+| ID prefix | Service |
+|---|---|
+| VPN | vpn |
+| EMAIL | email |
+| BROWSER | browser |
+| PRINTER | printer |
+| OFFICE | office |
+| WRT | office |
+| NET | network |
+
+Recognize both underscore and hyphen separators.
+Preserve the original document IDs.
+Report unknown prefixes for review before ingestion.
+
+Real document records use license_status approved.
+Synthetic fixtures use license_status synthetic.
+
+The license_evidence format for real documents is:
+
+    <license> | <license_url>
+
+Both values must come from the source register.
+Missing or unverified licence evidence must be reported.
+
 ## 5. Chunk Contract
 
 Output: data/processed/chunks.jsonl
@@ -98,6 +129,17 @@ Page is a positive integer for PDF documents
 or null for other formats.
 
 Chunk IDs must be stable and unique.
+
+Chunk ID format:
+
+    <document_id>_CH0001
+
+Chunk numbering starts at 1 and uses a minimum
+of four digits, allowing more than 9999 chunks
+without truncation.
+
+Real chunks use license_status approved.
+Synthetic chunks use license_status synthetic.
 source_sha256 is the SHA-256 of raw source bytes.
 
 Synthetic fixtures must remain separate from real data.
@@ -274,5 +316,14 @@ for Checkpoint 2.
 These are technology smoke tests using sample data,
 not real-system evaluation results.
 
-Clean-environment reproducibility, live LLM integration
-and end-to-end application testing remain pending.
+Additional clean-environment checks (Linux Codespaces,
+Python 3.12.3, 15 December 2026):
+
+- Fresh requirements.txt installation: PASS
+- Dependency consistency: PASS
+- All 12 dependency imports: PASS
+- PyTorch 2.15.0+cpu calculation: PASS
+
+Cross-platform installation, full reproducibility,
+live LLM integration and end-to-end application
+testing remain pending.

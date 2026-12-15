@@ -15,6 +15,10 @@ Service = Literal[
 
 DocumentFormat = Literal["pdf", "html", "rst", "txt"]
 
+LicenseStatus = Literal["approved", "synthetic"]
+
+ReviewStatus = Literal["approved", "pending", "rejected"]
+
 
 class DocumentRecord(TypedDict):
     document_id: str
@@ -23,7 +27,7 @@ class DocumentRecord(TypedDict):
     service: Service
     format: DocumentFormat
     local_path: str
-    license_status: str
+    license_status: LicenseStatus
     license_evidence: str
     date_collected: str
 
@@ -38,7 +42,7 @@ class ChunkRecord(TypedDict):
     section: str | None
     page: int | None
     text: str
-    license_status: str
+    license_status: LicenseStatus
     source_sha256: str
 
 
