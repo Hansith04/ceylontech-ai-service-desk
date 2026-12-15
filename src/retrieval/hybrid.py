@@ -1,6 +1,20 @@
-﻿"""Hybrid search helpers. Step 1: Reciprocal Rank Fusion only."""
+﻿"""Hybrid search: BM25 + dense search, combined with Reciprocal Rank Fusion."""
+import json
+from pathlib import Path
+
+from src.retrieval.bm25 import BM25Index
+from src.retrieval.build_index import (
+    CHROMA_DIR_NAME,
+    CHUNKS_COPY_NAME,
+    DEFAULT_INDEX_DIR,
+    INFO_NAME,
+)
+from src.retrieval.dense import dense_search
 
 RRF_K = 60
+CANDIDATES = 20  # how many results each search method gives to the fusion step
+
+_cache: dict = {}
 
 
 def rrf_fuse(rankings, k: int = RRF_K, n: int | None = None) -> list[tuple[str, float]]:
@@ -26,3 +40,61 @@ def rrf_fuse(rankings, k: int = RRF_K, n: int | None = None) -> list[tuple[str, 
             scores[cid] = scores.get(cid, 0.0) + 1.0 / (k + position)
     ordered = sorted(scores.items(), key=lambda p: (-p[1], p[0]))
     return ordered if n is None else ordered[:n]
+
+
+def _load_index(index_dir: Path) -> dict:
+    """Load the saved chunks and build the BM25 index. Refuses a missing or unfinished index."""
+    info_path = index_dir / INFO_NAME
+    chunks_path = index_dir / CHUNKS_COPY_NAME
+    if not info_path.is_file() or not chunks_path.is_file():
+        raise RuntimeError(
+            "Search index not found. Build it with: python -m src.retrieval.build_index"
+        )
+    info = json.loads(info_path.read_text(encoding="utf-8"))
+    if info.get("status") != "complete":
+        raise RuntimeError(
+            "Search index is incomplete. Rebuild it with: python -m src.retrieval.build_index"
+        )
+    key = (str(index_dir.resolve()), info.get("input_sha256"), info.get("built_at_utc"))
+    if key not in _cache:
+        lines = chunks_path.read_text(encoding="utf-8").splitlines()
+        chunks = [json.loads(line) for line in lines if line.strip()]
+        _cache.clear()  # keep only the newest index in memory
+        _cache[key] = {
+            "by_id": {c["chunk_id"]: c for c in chunks},
+            "bm25": BM25Index(chunks),
+        }
+    return _cache[key]
+
+
+def search(query: str, k: int = 5, index_dir=DEFAULT_INDEX_DIR) -> list[dict]:
+    """Return up to k ordered hits. Each hit has all chunk keys plus score and rank.
+
+    score = RRF score (float). rank = 1-based position.
+    A blank or invalid query (or an invalid k) returns [].
+    A missing or unfinished index raises RuntimeError.
+    """
+    if not isinstance(query, str) or not query.strip():
+        return []
+    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
+        return []
+    index_dir = Path(index_dir)
+    loaded = _load_index(index_dir)
+
+    keyword = loaded["bm25"].search(query, n=CANDIDATES)
+    semantic = dense_search(query, index_dir / CHROMA_DIR_NAME, n=CANDIDATES)
+    fused = rrf_fuse([keyword, semantic], k=RRF_K, n=k)
+
+    hits = []
+    for rank, (chunk_id, score) in enumerate(fused, start=1):
+        chunk = loaded["by_id"].get(chunk_id)
+        if chunk is None:
+            raise RuntimeError(
+                "Index files do not match each other. "
+                "Rebuild with: python -m src.retrieval.build_index"
+            )
+        hit = dict(chunk)
+        hit["score"] = float(score)
+        hit["rank"] = rank
+        hits.append(hit)
+    return hits
