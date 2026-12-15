@@ -2,11 +2,18 @@
 from pathlib import Path
 
 import chromadb
+
+MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+COLLECTION_NAME = "chunks"
+
+_model = None
+
+
 def get_model():
     """Load the embedding model once. The same model is used for chunks and queries."""
     global _model
     if _model is None:
-        from sentence_transformers import SentenceTransformer  # slow import, done only when needed
+        from sentence_transformers import SentenceTransformer
 
         _model = SentenceTransformer(MODEL_NAME)
     return _model

@@ -1,5 +1,6 @@
 ﻿"""BM25 keyword search over chunks."""
 import re
+import unicodedata
 
 from rank_bm25 import BM25Okapi
 
@@ -13,11 +14,13 @@ def tokenize(text: str) -> list[str]:
 
     "smtp.example.com" -> ["smtp.example.com", "smtp", "example", "com"]
     "AUTH_FAILED"      -> ["auth_failed", "auth", "failed"]
+    PDF ligatures are normalized first: "conﬁgured" -> ["configured"]
     """
     if not isinstance(text, str):
         return []
     tokens: list[str] = []
-    for whole in _TOKEN_RE.findall(text.lower()):
+    normalized = unicodedata.normalize("NFKC", text).lower()
+    for whole in _TOKEN_RE.findall(normalized):
         tokens.append(whole)
         parts = [p for p in _SPLIT_RE.split(whole) if p]
         if len(parts) > 1:

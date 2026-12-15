@@ -295,3 +295,8 @@ def test_single_method_searches_handle_bad_input(tmp_path):
         assert func("", 5, missing) == []
         assert func(None, 5, missing) == []
         assert func("vpn", 0, missing) == []
+        
+def test_tokenize_handles_pdf_ligatures():
+    assert "configured" in tokenize("conﬁgured")
+    assert "first" in tokenize("ﬁrst")
+    assert "offline" in tokenize("Ofﬂine")
