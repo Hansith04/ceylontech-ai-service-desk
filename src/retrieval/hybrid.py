@@ -98,3 +98,45 @@ def search(query: str, k: int = 5, index_dir=DEFAULT_INDEX_DIR) -> list[dict]:
         hit["rank"] = rank
         hits.append(hit)
     return hits
+
+
+
+def _to_hits(pairs, loaded, k, dense=False):
+    """Turn (chunk_id, value) pairs into hits with all chunk keys plus score and rank."""
+    hits = []
+    for rank, (chunk_id, value) in enumerate(pairs[:k], start=1):
+        chunk = loaded["by_id"].get(chunk_id)
+        if chunk is None:
+            raise RuntimeError(
+                "Index files do not match each other. "
+                "Rebuild with: python -m src.retrieval.build_index"
+            )
+        hit = dict(chunk)
+        hit["score"] = float(-value if dense else value)  # dense: smaller distance = better
+        hit["rank"] = rank
+        hits.append(hit)
+    return hits
+
+
+def _valid_request(query, k) -> bool:
+    if not isinstance(query, str) or not query.strip():
+        return False
+    return isinstance(k, int) and not isinstance(k, bool) and k >= 1
+
+
+def keyword_search(query: str, k: int = 5, index_dir=DEFAULT_INDEX_DIR) -> list[dict]:
+    """BM25 only. Same hit format as search(). score = raw BM25 score (not comparable with other methods)."""
+    if not _valid_request(query, k):
+        return []
+    loaded = _load_index(Path(index_dir))
+    return _to_hits(loaded["bm25"].search(query, n=k), loaded, k)
+
+
+def dense_only_search(query: str, k: int = 5, index_dir=DEFAULT_INDEX_DIR) -> list[dict]:
+    """Dense (meaning) search only. Same hit format as search(). score = negative distance, higher is better."""
+    if not _valid_request(query, k):
+        return []
+    index_dir = Path(index_dir)
+    loaded = _load_index(index_dir)
+    pairs = dense_search(query, index_dir / CHROMA_DIR_NAME, n=k)
+    return _to_hits(pairs, loaded, k, dense=True)

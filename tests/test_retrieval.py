@@ -263,3 +263,35 @@ def test_search_incomplete_index_raises_clear_error(tmp_path):
     (index_dir / "chunks.jsonl").write_text("", encoding="utf-8")
     with pytest.raises(RuntimeError, match="incomplete"):
         search("vpn", 5, index_dir)
+
+        
+
+# ---- keyword-only and dense-only search tests ----
+from src.retrieval.hybrid import dense_only_search, keyword_search
+
+
+def test_keyword_search_structure(built_index):
+    hits = keyword_search("AUTH_FAILED", 3, built_index)
+    assert hits and hits[0]["chunk_id"] == "C_001"
+    assert len(hits) <= 3
+    for hit in hits:
+        assert set(CHUNK_KEYS) | {"score", "rank"} <= set(hit)
+    assert [h["rank"] for h in hits] == list(range(1, len(hits) + 1))
+
+
+def test_dense_only_search_structure(built_index):
+    hits = dense_only_search("print queue", 4, built_index)
+    assert 1 <= len(hits) <= 4
+    for hit in hits:
+        assert set(CHUNK_KEYS) | {"score", "rank"} <= set(hit)
+    scores = [h["score"] for h in hits]
+    assert scores == sorted(scores, reverse=True)
+    assert len({h["chunk_id"] for h in hits}) == len(hits)
+
+
+def test_single_method_searches_handle_bad_input(tmp_path):
+    missing = tmp_path / "no_index_needed"
+    for func in (keyword_search, dense_only_search):
+        assert func("", 5, missing) == []
+        assert func(None, 5, missing) == []
+        assert func("vpn", 0, missing) == []
