@@ -71,3 +71,17 @@ document never reaches the corpus and the case could never pass.
   Recall@5 and MRR will need a mapping from documents to chunk ids.
 - The manual review of real answers is not recorded yet; see `results/`.
 - The manual review of real answers is not recorded yet; see `results/`.
+
+## Corpus check (16 Dec 2026)
+
+All 20 distinct `expected_document_ids` used by the 30 cases produce chunks in the
+generated corpus. Checked by running `python -m src.ingestion.run` locally and
+comparing the document ids in `data/processed/chunks.jsonl` against the dataset:
+48 documents ingested, 632 chunks written, nothing the cases expect was missing.
+
+81 documents in the registers were skipped because their files are not on this
+machine. None of them is cited by a test case.
+
+This check is not part of `validate_cases.py`, because `data/processed/` is a
+generated artifact that is not committed, and a partial local corpus would make the
+validator fail for the wrong reason on someone else's machine.
