@@ -1,0 +1,14 @@
+# CeylonTech AI HelpDesk - Streamlit theme (dark navy / cyan / teal)
+[theme]
+base = "dark"
+primaryColor = "#22D3EE"
+backgroundColor = "#070D1A"
+secondaryBackgroundColor = "#111A2E"
+textColor = "#E6EDF7"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
