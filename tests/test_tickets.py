@@ -1,7 +1,7 @@
+
 """Automated tests for synthetic ticket management."""
 
 import sqlite3
-
 import pytest
 
 from src.tickets.db import init_db
@@ -146,3 +146,37 @@ def test_generated_ticket_ids_are_unique(tmp_path):
     )
 
     assert first_id != second_id
+
+
+def test_evaluation_t01_cancel_creates_no_ticket(tmp_path):
+    db_path = tmp_path / "tickets.db"
+
+    with pytest.raises(PermissionError):
+        create_ticket(
+            **sample_ticket(db_path),
+            confirmed=False,
+        )
+
+    assert not db_path.exists()
+
+
+def test_evaluation_t02_confirm_creates_exactly_one_ticket(tmp_path):
+    db_path = tmp_path / "tickets.db"
+
+    ticket_id = create_ticket(
+        **sample_ticket(db_path),
+        confirmed=True,
+    )
+
+    ticket = get_ticket(db_path=db_path, ticket_id=ticket_id)
+
+    assert ticket is not None
+    assert ticket["service"] == "vpn"
+    assert ticket["priority"] == "P3"
+
+    with sqlite3.connect(db_path) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM tickets"
+        ).fetchone()[0]
+
+    assert count == 1
