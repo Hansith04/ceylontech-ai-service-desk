@@ -195,3 +195,96 @@ def test_run_end_to_end_reports_missing_and_writes_valid_chunks(tmp_path):
     report = list(csv.DictReader((tmp_path / "data/processed/ingest_report.csv").open()))
     assert {r["document_id"]: r["status"] for r in report} == {"BROWSER-001": "ingested",
                                                                  "BROWSER-002": "missing"}
+
+
+# ---------- regression tests for PR #31 review (Hansith) ----------
+
+from src.ingestion.chunk import validate_settings  # noqa: E402
+from src.ingestion.run import main  # noqa: E402
+
+
+def test_repeated_instruction_in_page_body_is_kept():
+    # "Restart Thunderbird." repeats on every page, but in the middle of the page,
+    # so it is real content, not a header/footer, and must survive.
+    units = []
+    for i in range(1, 7):
+        body = "\n".join([f"Step {i}a", f"Step {i}b", f"Step {i}c",
+                          "Restart Thunderbird.", f"Step {i}d", f"Step {i}e", f"Step {i}f"])
+        units.append({"section": None, "page": i, "text": f"Mozilla Support\n{body}\nPage {i} of 6"})
+    out = remove_repeated_lines(units)
+    for u in out:
+        assert "Restart Thunderbird." in u["text"]       # repeated body line kept
+        assert "Mozilla Support" not in u["text"]        # repeated header removed
+        assert "of 6" not in u["text"]                   # footer page number removed
+
+
+def test_number_lines_inside_page_body_are_kept():
+    units = [{"section": None, "page": i,
+              "text": f"Header\nA {i}\nB {i}\nC {i}\n1\n2\n3\nD {i}\nE {i}\nF {i}\nFooter"}
+             for i in range(1, 6)]
+    out = remove_repeated_lines(units)
+    assert all("\n1\n2\n3\n" in u["text"] for u in out)  # numbered list kept
+
+
+@pytest.mark.parametrize("size, overlap", [
+    (1500, -1),      # negative overlap
+    (0, 0),          # zero size
+    (-100, 10),      # negative size
+    (50, 10),        # too small to be useful
+    (500, 500),      # overlap equal to size
+    (500, 600),      # overlap larger than size
+    (1500.5, 200),   # not a whole number
+    (True, 0),       # bool is not a valid size
+])
+def test_invalid_chunk_settings_are_rejected(size, overlap):
+    with pytest.raises(ValueError):
+        validate_settings(size, overlap)
+    with pytest.raises(ValueError):
+        split_text("some text " * 50, size=size, overlap=overlap)
+
+
+def test_valid_chunk_settings_are_accepted():
+    validate_settings(1500, 200)
+    validate_settings(100, 0)
+
+
+def test_cli_rejects_invalid_settings_without_writing(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["--overlap", "-5"]) == 2
+    assert "Invalid settings" in capsys.readouterr().out
+    assert not (tmp_path / "data/processed").exists()
+
+
+def test_zero_chunks_is_a_clear_failure(tmp_path):
+    (tmp_path / "data/registers").mkdir(parents=True)
+    with (tmp_path / "data/registers/t.csv").open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS)
+        w.writeheader()
+        w.writerow({k: v for k, v in make_row(document_id="BROWSER-001", format="HTML",
+                                              local_path="data/raw/absent.html").items() if k in COLUMNS})
+    summary = run(root=tmp_path)
+    assert summary["ok"] is False
+    assert "no chunks were produced" in summary["problems"][0]
+    assert not (tmp_path / "data/processed/chunks.jsonl").exists()      # nothing misleading written
+    assert (tmp_path / "data/processed/ingest_report.csv").exists()     # but the reason is reported
+
+
+def test_cli_returns_failure_code_for_zero_chunks(tmp_path, monkeypatch):
+    (tmp_path / "data/registers").mkdir(parents=True)
+    (tmp_path / "data/registers/empty.csv").write_text(",".join(COLUMNS) + "\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert main([]) == 1
+
+
+# ---------- regression test for PR #31 review (Chamupa) ----------
+
+def test_same_text_on_different_pages_is_kept_with_each_page():
+    note = "Make sure Thunderbird is closed before you change these settings."
+    units = [{"section": None, "page": 2, "text": note},
+             {"section": None, "page": 5, "text": note},
+             {"section": None, "page": 5, "text": note}]   # exact repeat on the SAME page
+    doc = {**DOC, "format": "pdf"}
+    chunks = make_chunks(doc, units, "abc")
+    assert [c["page"] for c in chunks] == [2, 5]              # kept once per page, not lost
+    assert [c["chunk_id"] for c in chunks] == ["BROWSER-099_CH0001", "BROWSER-099_CH0002"]
+    assert validate_chunks(chunks) == []

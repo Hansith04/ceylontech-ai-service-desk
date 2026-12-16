@@ -21,9 +21,21 @@ def _break_point(text: str, start: int, end: int) -> int:
     return end  # one very long word: hard cut
 
 
-def split_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
+MIN_CHUNK_SIZE = 100  # smaller chunks carry too little context to be useful
+
+
+def validate_settings(size: int, overlap: int) -> None:
+    """Raise ValueError for chunk settings that would break chunking."""
+    if isinstance(size, bool) or not isinstance(size, int) or size < MIN_CHUNK_SIZE:
+        raise ValueError(f"chunk size must be a whole number of at least {MIN_CHUNK_SIZE}, got {size!r}")
+    if isinstance(overlap, bool) or not isinstance(overlap, int) or overlap < 0:
+        raise ValueError(f"overlap must be a whole number of 0 or more, got {overlap!r}")
     if overlap >= size:
-        raise ValueError("overlap must be smaller than size")
+        raise ValueError(f"overlap ({overlap}) must be smaller than chunk size ({size})")
+
+
+def split_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
+    validate_settings(size, overlap)
     text = text.strip()
     if len(text) <= size:
         return [text] if text else []
@@ -51,12 +63,17 @@ def make_chunks(doc: dict, units: list[dict], source_sha256: str,
     chunk_id = <document_id>_CH0001, numbered in reading order. The same
     file and settings always give the same IDs (stable).
     """
-    chunks, seen = [], set()
+    chunks = []
+    # A duplicate is the same text at the same locator (page + section).
+    # The same text on two different pages is kept for each page, so every
+    # page keeps its own citation and no page-specific information is lost.
+    seen = set()
     for unit in units:
         for piece in split_text(unit["text"], size, overlap):
-            if len(piece) < MIN_CHUNK_CHARS or piece in seen:
-                continue  # skip tiny fragments and exact duplicates
-            seen.add(piece)
+            key = (unit["page"], unit["section"], piece)
+            if len(piece) < MIN_CHUNK_CHARS or key in seen:
+                continue  # skip tiny fragments and exact repeats at the same locator
+            seen.add(key)
             chunks.append({
                 "chunk_id": f"{doc['document_id']}_CH{len(chunks) + 1:04d}",
                 "document_id": doc["document_id"],

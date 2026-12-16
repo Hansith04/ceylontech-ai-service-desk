@@ -31,22 +31,39 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
-def remove_repeated_lines(units: list[dict], min_pages: int = 4, share: float = 0.5) -> list[dict]:
-    """Drop short lines (headers/footers) that appear on most PDF pages.
+EDGE_LINES = 3  # how many lines at the top and bottom of a page count as header/footer
 
-    Also drops lines that are only a page number. Only used when the
-    document has at least `min_pages` pages, so short docs are untouched.
+
+def _edge_indexes(lines: list[str], edge: int = EDGE_LINES) -> set[int]:
+    """Positions of the first and last `edge` non-empty lines of a page."""
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    return set(filled[:edge]) | set(filled[-edge:])
+
+
+def remove_repeated_lines(units: list[dict], min_pages: int = 4, share: float = 0.5) -> list[dict]:
+    """Drop PDF headers/footers: short lines repeated at the TOP or BOTTOM of most pages.
+
+    Safety rules, so real content is never removed:
+    - only lines in the header/footer zone (first/last EDGE_LINES non-empty lines)
+      are counted and removed; the same line in the middle of a page is kept,
+      so repeated instructions ("Click OK", "Restart Thunderbird") survive;
+    - the line must repeat at the edge of at least `share` of the pages;
+    - page-number-only lines are removed only in the edge zone;
+    - documents with fewer than `min_pages` pages are not touched.
     """
     if len(units) < min_pages:
         return units
-    counts = Counter()
-    for u in units:
-        counts.update({line.strip() for line in u["text"].split("\n") if line.strip()})
+    pages = [u["text"].split("\n") for u in units]
+    edge_counts = Counter()
+    for lines in pages:
+        edge_counts.update({lines[i].strip() for i in _edge_indexes(lines)})
     limit = share * len(units)
-    repeated = {line for line, n in counts.items() if n >= limit and len(line) <= 100}
+    repeated = {line for line, n in edge_counts.items() if n >= limit and len(line) <= 100}
+
     cleaned = []
-    for u in units:
-        kept = [line for line in u["text"].split("\n")
-                if line.strip() not in repeated and not PAGE_NUMBER_LINE.match(line)]
+    for u, lines in zip(units, pages):
+        edges = _edge_indexes(lines)
+        kept = [line for i, line in enumerate(lines)
+                if not (i in edges and (line.strip() in repeated or PAGE_NUMBER_LINE.match(line)))]
         cleaned.append({**u, "text": "\n".join(kept)})
     return cleaned

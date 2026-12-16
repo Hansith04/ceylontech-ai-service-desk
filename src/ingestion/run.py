@@ -19,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-from src.ingestion.chunk import CHUNK_OVERLAP, CHUNK_SIZE, make_chunks
+from src.ingestion.chunk import CHUNK_OVERLAP, CHUNK_SIZE, make_chunks, validate_settings
 from src.ingestion.clean import clean_text, remove_repeated_lines
 from src.ingestion.extract import ExtractionError, extract
 from src.ingestion.manifest import (MANIFEST_PATH, build_manifest, read_registers,
@@ -91,6 +91,7 @@ def write_report(path: Path, rows: list[dict]) -> None:
 
 def run(root: Path = Path("."), size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP,
         services: set[str] | None = None) -> dict:
+    validate_settings(size, overlap)  # fail fast, before any file is read or written
     started = time.perf_counter()
     rows = read_registers(root / "data/registers")
     documents, skipped = build_manifest(rows)
@@ -112,9 +113,13 @@ def run(root: Path = Path("."), size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
         all_chunks.extend(chunks)
         report.append({**base, **result})
 
-    problems = validate_chunks(all_chunks)
+    if not all_chunks:
+        problems = ["no chunks were produced: no approved document was found and read "
+                    "(check that files exist at their register local_path; see the report)"]
+    else:
+        problems = validate_chunks(all_chunks)
     if problems:
-        print("\nVALIDATION FAILED - chunks.jsonl not written:")
+        print("\nINGESTION FAILED - chunks.jsonl was not written or updated:")
         for p in problems[:20]:
             print("  " + p)
         write_report(root / REPORT_PATH, report)
@@ -137,6 +142,12 @@ def main(argv=None) -> int:
     parser.add_argument("--services", help="comma-separated, e.g. email,browser (default: all)")
     args = parser.parse_args(argv)
     services = set(args.services.split(",")) if args.services else None
+
+    try:
+        validate_settings(args.chunk_size, args.overlap)
+    except ValueError as exc:
+        print(f"Invalid settings: {exc}")
+        return 2
 
     print("Ingesting approved documents...")
     summary = run(size=args.chunk_size, overlap=args.overlap, services=services)
