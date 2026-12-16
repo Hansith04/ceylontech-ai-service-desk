@@ -74,3 +74,12 @@ def test_validator_rejects_unknown_document_id(rows, register):
             break
     errors, _ = validate(broken, register)
     assert any("ZZZ-999" in error for error in errors)
+
+def test_validator_rejects_mismatched_source_url(rows, register):
+    broken = copy.deepcopy(rows)
+    for row in broken:
+        if row["type"] == "normal" and "|" not in row["expected_document_ids"]:
+            row["expected_source_urls"] = "https://example.org/not-the-registered-page"
+            break
+    errors, _ = validate(broken, register)
+    assert any("but the case cites" in error for error in errors)
