@@ -70,3 +70,4 @@ document never reaches the corpus and the case could never pass.
 - Expected document ids are document-level labels, not chunk-level ground truth.
   Recall@5 and MRR will need a mapping from documents to chunk ids.
 - The manual review of real answers is not recorded yet; see `results/`.
+- The manual review of real answers is not recorded yet; see `results/`.
