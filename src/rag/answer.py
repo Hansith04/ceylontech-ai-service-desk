@@ -35,7 +35,7 @@ def generate_answer(
         question, hits, history
     )
 
-    if not hits:
+    if not sources:
         return _refusal()
 
     raw = request_completion(messages)
