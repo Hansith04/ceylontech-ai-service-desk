@@ -11,6 +11,7 @@ import os
 import urllib.error
 import urllib.request
 from pathlib import Path
+from textwrap import dedent
 
 import streamlit as st
 
@@ -39,9 +40,6 @@ if STYLES.exists():
 
 st.html("""
 <style>
-/* Ensure category SVGs remain visible even if a category
-   selector in the main stylesheet does not apply. */
-
 .ct-category-icon .ct-icon {
     display: block;
     overflow: visible;
@@ -51,7 +49,6 @@ st.html("""
     stroke-linejoin: round;
 }
 
-/* VPN */
 .ct-icon-vpn .vpn-shadow {
     fill: rgba(14, 47, 91, 0.65);
     stroke: #318edb;
@@ -79,7 +76,6 @@ st.html("""
     stroke: #145184;
 }
 
-/* Network */
 .ct-icon-network .network-line {
     fill: none;
     stroke: #55cfff;
@@ -101,7 +97,6 @@ st.html("""
     stroke: #d7fbff;
 }
 
-/* Email */
 .ct-icon-email .email-back {
     fill: #174b7c;
     stroke: #68dfff;
@@ -131,7 +126,6 @@ st.html("""
     stroke-width: 1.5;
 }
 
-/* Printer */
 .ct-icon-printer .printer-paper-top,
 .ct-icon-printer .printer-paper {
     fill: #d9f5ff;
@@ -151,7 +145,6 @@ st.html("""
     stroke: #c1fff0;
 }
 
-/* Browser */
 .ct-icon-browser .browser-window {
     fill: #164674;
     stroke: #7cddff;
@@ -175,7 +168,6 @@ st.html("""
     stroke-width: 2;
 }
 
-/* Office */
 .ct-icon-office .office-page-shadow {
     fill: #16416d;
     stroke: #367eb0;
@@ -203,7 +195,7 @@ st.html("""
 
 
 # ==================================================
-# CATEGORY SVG ICONS
+# SVG CATEGORY ICONS
 # ==================================================
 
 def svg_icon(name: str, size: int = 48) -> str:
@@ -219,7 +211,6 @@ def svg_icon(name: str, size: int = 48) -> str:
             <circle class="vpn-keyhole" cx="24" cy="26" r="1.5"/>
             <path class="vpn-keyhole" d="M24 27.5v2"/>
         """,
-
         "network": """
             <path class="network-line" d="M24 12 10 36M24 12l14 24M10 36h28"/>
             <path class="network-line network-line-glow" d="M24 12 10 36M24 12l14 24M10 36h28"/>
@@ -230,7 +221,6 @@ def svg_icon(name: str, size: int = 48) -> str:
             <circle class="network-core" cx="9" cy="37" r="2.3"/>
             <circle class="network-core" cx="39" cy="37" r="2.3"/>
         """,
-
         "email": """
             <path class="email-back" d="M8 15a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V15Z"/>
             <path class="email-paper" d="M14 8h18v19H14z"/>
@@ -239,7 +229,6 @@ def svg_icon(name: str, size: int = 48) -> str:
             <path class="email-plane" d="m25 8 19-5-8 19-4-8-7-6Z"/>
             <path class="email-plane-fold" d="m32 14 12-11"/>
         """,
-
         "printer": """
             <path class="printer-paper-top" d="M14 18V6h20v12"/>
             <path class="printer-paper-lines" d="M19 11h10M19 14h8"/>
@@ -248,7 +237,6 @@ def svg_icon(name: str, size: int = 48) -> str:
             <path class="printer-paper-lines" d="M18 34h12M18 38h9"/>
             <circle class="printer-light" cx="35" cy="23" r="2.2"/>
         """,
-
         "browser": """
             <rect class="browser-window" x="5" y="6" width="38" height="36" rx="6"/>
             <path class="browser-toolbar" d="M5 16h38"/>
@@ -258,7 +246,6 @@ def svg_icon(name: str, size: int = 48) -> str:
             <path class="browser-content" d="M12 24h24M12 30h15M12 36h20"/>
             <path class="browser-scan" d="M10 22h28"/>
         """,
-
         "office": """
             <path class="office-page-shadow" d="M12 5h19l9 9v29H12z"/>
             <path class="office-page" d="M10 5h19l9 9v29H10z"/>
@@ -266,7 +253,6 @@ def svg_icon(name: str, size: int = 48) -> str:
             <path class="office-lines" d="M17 23h14M17 29h14M17 35h10"/>
             <path class="office-highlight" d="M17 18h8"/>
         """,
-
         "robot": """
             <rect x="7" y="10" width="34" height="29" rx="13"/>
             <path d="M24 4v6M4 20v12M44 20v12"/>
@@ -274,12 +260,10 @@ def svg_icon(name: str, size: int = 48) -> str:
             <circle cx="31" cy="23" r="2"/>
             <path d="M17 31q7 6 14 0"/>
         """,
-
         "shield": """
             <path d="M24 4 40 10v12c0 11-7 18-16 22C15 40 8 33 8 22V10L24 4Z"/>
             <path d="m17 24 5 5 10-11"/>
         """,
-
         "spark": """
             <path d="m24 3 5 15 15 6-15 5-5 15-5-15-15-5 15-6 5-15Z"/>
         """,
@@ -298,6 +282,10 @@ def svg_icon(name: str, size: int = 48) -> str:
         f'{content}</svg>'
     )
 
+
+# ==================================================
+# HELPERS
+# ==================================================
 
 def esc(value):
     return html.escape(str(value), quote=True)
@@ -321,15 +309,17 @@ if "pending_question" not in st.session_state:
 
 
 # ==================================================
-# BACKEND
+# BACKEND CONNECTION
 # ==================================================
 
 @st.cache_data(ttl=30, show_spinner=False)
 def backend_online():
+    """Check whether the FastAPI health endpoint is reachable."""
+
     try:
         request = urllib.request.Request(
             f"{API_URL}/health",
-            method="GET"
+            method="GET",
         )
 
         with urllib.request.urlopen(request, timeout=5) as response:
@@ -342,9 +332,11 @@ def backend_online():
 
 
 def ask_backend(question, history):
+    """Send a question and previous conversation history to FastAPI."""
+
     payload = {
         "question": question,
-        "history": history
+        "history": history,
     }
 
     request = urllib.request.Request(
@@ -375,10 +367,12 @@ def ask_backend(question, history):
 
 
 def conversation_history():
+    """Return only previous successful user/assistant messages."""
+
     return [
         {
             "role": message["role"],
-            "content": message["content"]
+            "content": message["content"],
         }
         for message in st.session_state.messages
         if (
@@ -397,43 +391,43 @@ CATEGORIES = [
         "name": "VPN Access",
         "icon": "vpn",
         "description": "Connection, login and remote access issues.",
-        "question": "I am having trouble connecting to the company VPN."
+        "question": "I am having trouble connecting to the company VPN.",
     },
     {
         "name": "Network",
         "icon": "network",
         "description": "Wi-Fi, internet and network connectivity.",
-        "question": "I am experiencing network connectivity issues."
+        "question": "I am experiencing network connectivity issues.",
     },
     {
         "name": "Email",
         "icon": "email",
         "description": "Email access, sending and receiving problems.",
-        "question": "I am having trouble with my company email."
+        "question": "I am having trouble with my company email.",
     },
     {
         "name": "Printer",
         "icon": "printer",
         "description": "Printing, scanning and printer configuration.",
-        "question": "My office printer is not working."
+        "question": "My office printer is not working.",
     },
     {
         "name": "Browser",
         "icon": "browser",
         "description": "Browser errors and website access.",
-        "question": "I am experiencing browser or website access issues."
+        "question": "I am experiencing browser or website access issues.",
     },
     {
         "name": "Office Apps",
         "icon": "office",
         "description": "Office applications and document problems.",
-        "question": "I am having trouble with an Office application."
+        "question": "I am having trouble with an Office application.",
     },
 ]
 
 
 # ==================================================
-# BRAND AND ROUND ROBOT
+# BRAND AND ROBOT
 # ==================================================
 
 def render_brand():
@@ -451,7 +445,9 @@ def render_brand():
 
 
 def render_robot():
-    st.html("""
+    """Return robot HTML so it stays inside the hero container."""
+
+    return """
         <div class="ct-robot-stage">
             <div class="ct-robot-glow"></div>
 
@@ -490,63 +486,99 @@ def render_robot():
                 <p>How can I help you today?</p>
             </div>
         </div>
-    """)
+    """
 
 
 # ==================================================
-# SOURCES
+# CITATION AND SOURCE DISPLAY
 # ==================================================
 
 def render_sources(sources):
-    if not sources:
-        return
-
-    st.markdown("**Knowledge sources**")
+    """Display citation number and complete source metadata."""
 
     if isinstance(sources, dict):
         sources = sources.get("sources", [])
 
-    if not isinstance(sources, list):
+    if not isinstance(sources, list) or not sources:
         return
+
+    st.markdown("**Knowledge sources**")
 
     for index, source in enumerate(sources, start=1):
 
-        if isinstance(source, str):
-            title, url = source, None
-
-        elif isinstance(source, dict):
-            title = (
-                source.get("title")
-                or source.get("source")
-                or source.get("document_name")
-                or source.get("filename")
-                or f"Reference {index}"
-            )
-
-            url = safe_url(
-                source.get("url")
-                or source.get("source_url")
-                or source.get("link")
-            )
-
-        else:
+        if not isinstance(source, dict):
             continue
 
-        title = esc(title)
-        icon = svg_icon("office", 17)
+        citation_number = source.get("n", index)
+        document_id = source.get("document_id") or "Not available"
+        chunk_id = source.get("chunk_id") or "Not available"
+        title = source.get("title") or "Untitled source"
+        section = source.get("section")
+        page = source.get("page")
+        url = safe_url(source.get("source_url"))
+
+        metadata = [
+            f"Document ID: `{esc(document_id)}`",
+            f"Chunk ID: `{esc(chunk_id)}`",
+        ]
+
+        if section:
+            metadata.append(f"Section: {esc(section)}")
+
+        if page is not None:
+            metadata.append(f"Page: {esc(page)}")
+
+        metadata_html = " · ".join(metadata)
+        title_html = esc(title)
 
         if url:
-            st.markdown(
-                f'<a class="ct-source-chip" href="{esc(url)}" '
-                f'target="_blank" rel="noopener noreferrer">'
-                f'{icon}<span>{title}</span></a>',
-                unsafe_allow_html=True
+            title_html = (
+                f'<a href="{esc(url)}" target="_blank" '
+                f'rel="noopener noreferrer">{title_html}</a>'
             )
-        else:
-            st.markdown(
-                f'<span class="ct-source-chip">'
-                f'{icon}<span>{title}</span></span>',
-                unsafe_allow_html=True
+
+        st.markdown(
+            f"""
+            <div class="ct-source-chip">
+                <div>
+                    <strong>[{esc(citation_number)}] {title_html}</strong>
+                    <div class="ct-source-metadata">
+                        {metadata_html}
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
+# ==================================================
+# MESSAGE DISPLAY
+# ==================================================
+
+def render_message(message):
+    """Render a chat message, including refusals and errors."""
+
+    with st.chat_message(message["role"]):
+
+        st.markdown(message["content"])
+
+        if message.get("error"):
+            st.error(message["error"])
+
+        if message.get("refused"):
+            st.warning(
+                "Grounded refusal: The assistant could not establish "
+                "a sufficiently supported answer from the available "
+                "knowledge-base evidence."
+            )
+
+        if message.get("sources"):
+            render_sources(message["sources"])
+
+        if message.get("latency_ms") is not None:
+            st.caption(
+                f"Response time: {message['latency_ms']} ms"
             )
 
 
@@ -567,15 +599,15 @@ with st.sidebar:
         st.markdown(
             '<div class="ct-status">'
             '<span class="ct-status-dot"></span>'
-            'AI Service Online</div>',
-            unsafe_allow_html=True
+            'Backend online</div>',
+            unsafe_allow_html=True,
         )
     else:
         st.markdown(
             '<div class="ct-status ct-status-offline">'
             '<span class="ct-status-dot"></span>'
-            'Backend Offline</div>',
-            unsafe_allow_html=True
+            'Backend offline</div>',
+            unsafe_allow_html=True,
         )
 
     if st.button("↻  Refresh connection", use_container_width=True):
@@ -599,7 +631,7 @@ with st.sidebar:
         if st.button(
             category["name"],
             key=f"sidebar_{category['name']}",
-            use_container_width=True
+            use_container_width=True,
         ):
             st.session_state.pending_question = category["question"]
             st.rerun()
@@ -618,10 +650,13 @@ with st.sidebar:
 
 
 # ==================================================
-# MAIN HEADER
+# TOP BAR
 # ==================================================
 
 online = backend_online()
+
+status_text = "Backend online" if online else "Backend offline"
+status_class = "" if online else "ct-status-offline"
 
 st.html(f"""
     <div class="ct-topbar">
@@ -636,9 +671,9 @@ st.html(f"""
             </div>
         </div>
 
-        <div class="ct-status {' ' if online else 'ct-status-offline'}">
+        <div class="ct-status {status_class}">
             <span class="ct-status-dot"></span>
-            {'System operational' if online else 'Backend unavailable'}
+            {status_text}
         </div>
     </div>
 """)
@@ -650,7 +685,7 @@ st.html(f"""
 
 if not st.session_state.messages:
 
-    st.html("""
+    st.html(f"""
         <div class="ct-hero">
             <div class="ct-hero-copy">
 
@@ -675,11 +710,11 @@ if not st.session_state.messages:
                 </div>
 
             </div>
+
+            {render_robot()}
+
+        </div>
     """)
-
-    render_robot()
-
-    st.html("</div>")
 
     st.markdown(
         '<div class="ct-section-title">How can I help you?</div>'
@@ -689,32 +724,36 @@ if not st.session_state.messages:
         unsafe_allow_html=True,
     )
 
+
     columns = st.columns(3)
 
     for index, category in enumerate(CATEGORIES):
 
         with columns[index % 3]:
 
-            st.html(f"""
-                <div class="ct-glass-card">
-                    <div class="ct-category-icon ct-category-{category['icon']}">
-                        {svg_icon(category['icon'], 52)}
-                    </div>
+            card_html = (
+                f'<div class="ct-glass-card">'
+                f'<div class="ct-category-icon ct-category-{category["icon"]}">'
+                f'{svg_icon(category["icon"], 52)}'
+                f'</div>'
+                f'<div class="ct-category-title">'
+                f'{esc(category["name"])}'
+                f'</div>'
+                f'<div class="ct-category-description">'
+                f'{esc(category["description"])}'
+                f'</div>'
+                f'</div>'
+            )
 
-                    <div class="ct-category-title">
-                        {esc(category['name'])}
-                    </div>
-
-                    <div class="ct-category-description">
-                        {esc(category['description'])}
-                    </div>
-                </div>
-            """)
+            st.markdown(
+                card_html,
+                unsafe_allow_html=True,
+            )
 
             if st.button(
                 "Explore " + category["name"],
                 key=f"category_{index}",
-                use_container_width=True
+                use_container_width=True,
             ):
                 st.session_state.pending_question = category["question"]
                 st.rerun()
@@ -742,21 +781,7 @@ else:
     """)
 
     for message in st.session_state.messages:
-
-        with st.chat_message(message["role"]):
-
-            st.markdown(message["content"])
-
-            if message.get("error"):
-                st.error(message["error"])
-
-            if message.get("sources"):
-                render_sources(message["sources"])
-
-            if message.get("latency_ms") is not None:
-                st.caption(
-                    f"Response time: {message['latency_ms']} ms"
-                )
+        render_message(message)
 
 
 # ==================================================
@@ -769,42 +794,43 @@ if st.session_state.pending_question:
     prompt = st.session_state.pending_question
     st.session_state.pending_question = None
 
+
 if prompt:
 
     question = prompt.strip()
 
     if question:
 
+        # Capture previous history BEFORE appending the current question.
+        history = conversation_history()
+
+        # Store the current user question after capturing history.
         st.session_state.messages.append({
             "role": "user",
-            "content": question
+            "content": question,
         })
 
         with st.spinner("Your AI assistant is investigating..."):
 
             try:
-                history = conversation_history()
 
                 result = ask_backend(
                     question=question,
-                    history=history
+                    history=history,
                 )
 
-                answer = (
-                    result.get("answer")
-                    or result.get("response")
-                    or result.get("message")
-                    or "I couldn't generate a response. Please try again."
-                )
+                answer = result.get("answer")
+
+                if not isinstance(answer, str) or not answer.strip():
+                    raise RuntimeError(
+                        "The backend returned an empty or invalid answer."
+                    )
 
                 assistant_message = {
                     "role": "assistant",
                     "content": answer,
-                    "sources": (
-                        result.get("sources")
-                        or result.get("citations")
-                        or []
-                    ),
+                    "refused": result.get("refused") is True,
+                    "sources": result.get("sources", []),
                     "latency_ms": result.get("latency_ms"),
                 }
 
@@ -813,7 +839,7 @@ if prompt:
                 assistant_message = {
                     "role": "assistant",
                     "content": (
-                        "I'm sorry, I couldn't process your request right now. "
+                        "I'm sorry, I couldn't process your request. "
                         "Please check the service connection and try again."
                     ),
                     "error": str(error),
