@@ -75,9 +75,7 @@ def generate_answer(
     }
 
     if not citations:
-        raise ProviderUnavailableError(
-            "Answer contains no citations"
-        )
+        return _refusal()
 
     if not citations.issubset(available):
         raise ProviderUnavailableError(

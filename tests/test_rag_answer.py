@@ -96,7 +96,6 @@ def test_model_refusal(hits, provider):
         "answer": REFUSAL_MESSAGE,
         "refused": False,
     }),
-    '{"answer":"No citations","refused":false}',
     '{"answer":"Invalid [99]","refused":false}',
     '{"answer":"Mixed [1] [99]","refused":false}',
     '{"answer":"Invalid [0]","refused":false}',
@@ -117,3 +116,22 @@ def test_provider_failure_is_not_refusal(hits, provider):
 
     with pytest.raises(ProviderUnavailableError):
         generate_answer("Test question", hits)
+
+
+def test_citationless_answer_returns_refusal(hits, provider):
+    provider.side_effect = None
+    provider.return_value = json.dumps({
+        "answer": "No citations",
+        "refused": False,
+    })
+
+    result = generate_answer("Test question", hits)
+
+    assert result == {
+        "answer": REFUSAL_MESSAGE,
+        "refused": True,
+        "sources": [],
+        "tool_calls": [],
+    }
+
+    provider.assert_called_once()
