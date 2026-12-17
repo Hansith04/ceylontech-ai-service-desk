@@ -147,7 +147,7 @@ Two of the three failures are fixed. The third is not.
 | --- | --- | --- |
 | N08 | FAIL — contradicted WRT-005 | PASS — the contradicting step is gone |
 | F02 | FAIL — HTTP 503 on the follow-up | PASS — answers, citing WRT-015 and WRT-014 |
-| F05 | FAIL — Firefox paths cited to BROWSER-003 | FAIL — contamination fixed, two issues remain |
+| F05 | FAIL — Firefox paths cited to BROWSER-003 | FAIL — contamination not observed, two issues remain |
 
 **The 503 was not fixed.** PR #36 fixed the follow-up rewriting, which stopped F02
 reaching the error. The error path itself is unchanged, and on the retest it hit
@@ -165,10 +165,10 @@ retrieval or index fault, but it does not rule one out, since retrieval can beha
 non-deterministically too. What the evidence does show is that the failure is not
 confined to follow-up questions, because it hit a standalone one.
 
-#### F05 second attempt — contamination gone, two faithfulness issues remain
+#### F05 second attempt — contamination not observed, two faithfulness issues remain
 
 The second attempt succeeded on both turns, and both cite WRT-016 only, so the
-cross-document contamination is fixed. Turn 2 still carries claims WRT-016 does not
+cross-document contamination was not observed on this attempt. Turn 2 still carries claims WRT-016 does not
 make. Checked against all four chunks of the document:
 
 - **Supported:** the report is anonymous (`WRT-016_CH0004`); a URL is shown and no
