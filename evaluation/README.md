@@ -69,8 +69,7 @@ document never reaches the corpus and the case could never pass.
   correctness and faithfulness, tool success and latency are Checkpoint 2 work.
 - Expected document ids are document-level labels, not chunk-level ground truth.
   Recall@5 and MRR will need a mapping from documents to chunk ids.
-- The manual review of real answers is not recorded yet; see `results/`.
-- The manual review of real answers is not recorded yet; see `results/`.
+- The manual review is recorded below and in `results/manual_review.csv`.
 
 ## Corpus check (17 Dec 2026)
 
@@ -148,7 +147,7 @@ Two of the three failures are fixed. The third is not.
 | --- | --- | --- |
 | N08 | FAIL — contradicted WRT-005 | PASS — the contradicting step is gone |
 | F02 | FAIL — HTTP 503 on the follow-up | PASS — answers, citing WRT-015 and WRT-014 |
-| F05 | FAIL — Firefox paths cited to BROWSER-003 | FAIL — contamination fixed, but turn 1 now returns the 503 |
+| F05 | FAIL — Firefox paths cited to BROWSER-003 | FAIL — contamination fixed, two issues remain |
 
 **The 503 was not fixed.** PR #36 fixed the follow-up rewriting, which stopped F02
 reaching the error. The error path itself is unchanged, and on the retest it hit
@@ -156,21 +155,41 @@ F05 turn 1 — a plain standalone question that answered correctly on `cbc3967b`
 1940 ms.
 
 The error text matters: `Answer contains no citations` means chunks were retrieved,
-the model wrote an answer, and the answer carried no `[n]` markers. That is a
-generation and error-handling defect, not a retrieval one. Per the answer contract a
-response with no usable evidence should return the refusal with empty sources, which
-is what U01 and U03 do.
+the model wrote an answer, and the answer carried no `[n]` markers. Per the answer
+contract a response with no usable evidence should return the refusal with empty
+sources, which is what U01 and U03 do.
 
 Chamupa confirmed it is intermittent: the same question at the same commit passed on
-a second fresh-session attempt. That rules out retrieval and the index, which would
-fail consistently for the same query, and it means any question can hit it rather
-than only follow-ups.
+a second fresh-session attempt. Intermittency points away from a deterministic
+retrieval or index fault, but it does not rule one out, since retrieval can behave
+non-deterministically too. What the evidence does show is that the failure is not
+confined to follow-up questions, because it hit a standalone one.
 
-Two smaller observations from the retest:
+#### F05 second attempt — contamination gone, two faithfulness issues remain
+
+The second attempt succeeded on both turns, and both cite WRT-016 only, so the
+cross-document contamination is fixed. Turn 2 still carries claims WRT-016 does not
+make. Checked against all four chunks of the document:
+
+- **Supported:** the report is anonymous (`WRT-016_CH0004`); a URL is shown and no
+  reply is given (`WRT-016_CH0003`).
+- **Not supported:** the answer names "the LibreOffice crash-report server". No chunk
+  names any server; `CH0004` says only that the data are sent as a multipart HTTP
+  POST request.
+- **Condition dropped:** `CH0004` says *"Vendors like Ubuntu or Apple package their
+  own crash reporter in their version of LibreOffice. No data is sent to The Document
+  Foundation."* The answer presents that as true of all reports.
+
+The last one is the hardest kind to catch. The words are in the chunk, so a
+keyword-based faithfulness check passes it; only the surrounding sentence shows the
+scope was lost.
+
+#### Two smaller observations
 
 - F02 turn 1 took **44,541 ms**, against 2,061 ms for the same question on the
-  previous commit. Possibly a provider rate-limit retry. One observation, not a
-  measurement.
+  previous commit. **Cause unknown.** Automatic retries are disabled in our Groq
+  configuration, so a retry does not explain it. One observation, not a measurement,
+  and not investigated. Later runs were normal: 1691, 1728 and 1748 ms.
 - F02 turn 2 repeats the whole turn 1 procedure before answering the question
   actually asked, which suggests the rewritten query carries the earlier turn rather
-  than replacing it.
+  than replacing it. The same pattern appears in F05 turn 2.
