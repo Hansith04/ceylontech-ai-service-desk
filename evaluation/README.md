@@ -139,3 +139,38 @@ looks broken.
   cited alongside the correct EMAIL_010 but supports no claim in the answer.
 
 All three failures were reported to their owners on 17 December, before the demo.
+
+### Retest on `f4d939d` (17 Dec 2026, after PR #36)
+
+Two of the three failures are fixed. The third is not.
+
+| Case | `cbc3967b` | `f4d939d` |
+| --- | --- | --- |
+| N08 | FAIL — contradicted WRT-005 | PASS — the contradicting step is gone |
+| F02 | FAIL — HTTP 503 on the follow-up | PASS — answers, citing WRT-015 and WRT-014 |
+| F05 | FAIL — Firefox paths cited to BROWSER-003 | FAIL — contamination fixed, but turn 1 now returns the 503 |
+
+**The 503 was not fixed.** PR #36 fixed the follow-up rewriting, which stopped F02
+reaching the error. The error path itself is unchanged, and on the retest it hit
+F05 turn 1 — a plain standalone question that answered correctly on `cbc3967b` in
+1940 ms.
+
+The error text matters: `Answer contains no citations` means chunks were retrieved,
+the model wrote an answer, and the answer carried no `[n]` markers. That is a
+generation and error-handling defect, not a retrieval one. Per the answer contract a
+response with no usable evidence should return the refusal with empty sources, which
+is what U01 and U03 do.
+
+Chamupa confirmed it is intermittent: the same question at the same commit passed on
+a second fresh-session attempt. That rules out retrieval and the index, which would
+fail consistently for the same query, and it means any question can hit it rather
+than only follow-ups.
+
+Two smaller observations from the retest:
+
+- F02 turn 1 took **44,541 ms**, against 2,061 ms for the same question on the
+  previous commit. Possibly a provider rate-limit retry. One observation, not a
+  measurement.
+- F02 turn 2 repeats the whole turn 1 procedure before answering the question
+  actually asked, which suggests the rewritten query carries the earlier turn rather
+  than replacing it.
