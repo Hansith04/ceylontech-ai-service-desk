@@ -83,3 +83,59 @@ nothing the cases expect was missing.
 This check is not part of `validate_cases.py`, because `data/processed/` is a
 generated artifact that is not committed, and a partial local corpus would make the
 validator fail for the wrong reason on someone else's machine.
+
+## Manual QA (17 Dec 2026)
+
+Ten cases were put through the running application at commit `cbc3967b`:
+N01, N03, N06, N08, N10, M01, U01, U03, F02, F05 — five normal, one multi-hop,
+two unanswerable and two follow-up. No tool cases, because the agent is not
+integrated; T01–T05 remain `planned/not run`.
+
+**Result: 7 of 10 passed both correctness and faithfulness. Three failed.**
+
+How it was run: I could not run the stack locally, because Windows Application
+Control blocks the grpc DLL that chromadb loads. Chamupa entered each question into
+his local Streamlit instance at my direction and relayed the complete answers,
+citations and response times. I judged correctness and faithfulness, and verified
+the disputed claims against `data/processed/chunks.jsonl` myself.
+
+Response times for the eight cases that returned an answer ranged from 1744 ms to
+3077 ms. These are single observations from one machine, not a latency measurement;
+median and p95 are Checkpoint 2 work.
+
+### The three failures
+
+**N08 — the answer contradicts its own cited source.** Asked how to replace text
+throughout a document, the system gave four correct steps and then told the user to
+tick "Current selection only" before Replace All. Chunk `WRT-005_CH0004` says the
+opposite: "Unlike searching text, replacing text cannot be restricted to the current
+selection only." The option does not exist for replacement.
+
+**F02 — follow-up questions return HTTP 503.** Turn 1 answered correctly. Turn 2,
+"How often does it save?", returned `HTTP 503: Answer contains no citations`. Two
+defects: the backend contract reserves 503 for an unavailable index or provider, and
+neither was unavailable; and an answer with no evidence should return the refusal
+with empty sources, as U01 and U03 do, rather than an error. The underlying cause is
+that the follow-up carries no searchable content on its own, so R4's requirement that
+follow-ups be rewritten from the chat history is not being met.
+
+**F05 — cross-document contamination.** Asked where a LibreOffice crash report goes,
+the system answered with Firefox's crash report folders and cited BROWSER-003,
+Mozilla Crash Reporter. The citation is real, so the answer reads as grounded, but
+the document is about a different product and the claim is wrong for LibreOffice.
+WRT-016 does not name a receiving server, which was verified against the source page
+on 16 December when the case was written. The system filled that gap from an
+unrelated document. This is the most serious of the three, because nothing about it
+looks broken.
+
+### Two smaller observations
+
+- **M01 retrieved one of its two expected documents.** EMAIL_001 came back twice and
+  EMAIL_004 did not come back at all, so document-level recall for that case is 0.5.
+  Every claim in the answer is still supported by EMAIL_001, so the case passes on
+  correctness and faithfulness. This matches the DNS and VPN relevance limitations
+  Chamupa reported separately.
+- **N03 carried a spurious citation.** EMAIL_002, "Cannot receive messages", was
+  cited alongside the correct EMAIL_010 but supports no claim in the answer.
+
+All three failures were reported to their owners on 17 December, before the demo.
