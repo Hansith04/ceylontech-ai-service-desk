@@ -130,7 +130,7 @@ looks broken.
 ### Two smaller observations
 
 - **M01 retrieved one of its two expected documents.** EMAIL_001 came back twice and
-  EMAIL_004 did not come back at all, so document-level recall for that case is 0.5.
+  EMAIL_004 was not cited. Only the citations shown in the interface were visible to me, not the full ranked retrieval list, so this is citation-based document coverage of one of two expected documents rather than a measured recall figure.
   Every claim in the answer is still supported by EMAIL_001, so the case passes on
   correctness and faithfulness. This matches the DNS and VPN relevance limitations
   Chamupa reported separately.
@@ -193,3 +193,14 @@ scope was lost.
 - F02 turn 2 repeats the whole turn 1 procedure before answering the question
   actually asked, which suggests the rewritten query carries the earlier turn rather
   than replacing it. The same pattern appears in F05 turn 2.
+
+### Status of the 503 after PR #38 (17 Dec 2026)
+
+PR #38 has since been merged. It implements the grounded refusal fallback, so an
+answer with no citation markers should return the contract refusal with empty sources
+instead of HTTP 503. That change is not covered by the results above: every record in
+`manual_review.csv` predates it and I have not retested against it. The historical
+503 observations are kept as recorded.
+
+The citationless error was observed on both a follow-up question (F02 at `cbc3967b`)
+and a standalone one (F05 turn 1 at `f4d939d`), so it was not confined to follow-ups.
