@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from backend.schemas import AskRequest
 from src.retrieval.hybrid import search
 from src.rag.answer import generate_answer
+from src.rag.conversation import prepare_retrieval_query
 from src.rag.provider import ProviderUnavailableError
 
 
@@ -35,10 +36,11 @@ def ask(request: AskRequest):
     start_time = perf_counter()
 
     try:
-        hits = search(question, k=5)
+        retrieval_query = prepare_retrieval_query(question, history)
+        hits = search(retrieval_query, k=5)
 
         result = generate_answer(
-            question=question,
+            question=retrieval_query,
             hits=hits,
             history=history
         )
