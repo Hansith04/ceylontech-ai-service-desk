@@ -1,4 +1,4 @@
-"""Construct grounded LLM messages and source references."""
+"""Construct budget-aware grounded LLM messages."""
 
 import json
 
@@ -8,6 +8,11 @@ from src.contracts import (
     SourceReference,
 )
 from src.rag.prompts import SYSTEM_PROMPT
+from src.rag.provider import (
+    MAX_MESSAGE_BYTES,
+    ProviderUnavailableError,
+    message_bytes,
+)
 
 
 def build_messages(
@@ -22,8 +27,10 @@ def build_messages(
     evidence = []
     sources: list[SourceReference] = []
     seen_ids = set()
+    safe_history = []
 
-    for n, hit in enumerate(hits, start=1):
+    # Validate all retrieved chunks.
+    for hit in hits:
         chunk_id = hit["chunk_id"]
 
         if chunk_id in seen_ids:
@@ -34,6 +41,39 @@ def build_messages(
 
         seen_ids.add(chunk_id)
 
+    # Validate conversation history.
+    for message in history or []:
+        if message["role"] not in ("user", "assistant"):
+            raise ValueError("Invalid history role")
+
+    def make_messages():
+        payload = {
+            "question": question.strip(),
+            "history": safe_history,
+            "retrieved_evidence": evidence,
+        }
+
+        return [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": json.dumps(
+                    payload,
+                    ensure_ascii=False,
+                ),
+            },
+        ]
+
+    # Ensure the question and system prompt fit.
+    if message_bytes(make_messages()) > MAX_MESSAGE_BYTES:
+        raise ProviderUnavailableError(
+            "Question exceeds configured size budget"
+        )
+
+    # Prioritise complete evidence in retrieval order.
+    for hit in hits:
+        n = len(evidence) + 1
+
         evidence.append({
             "n": n,
             "title": hit["title"],
@@ -42,9 +82,13 @@ def build_messages(
             "text": hit["text"],
         })
 
+        if message_bytes(make_messages()) > MAX_MESSAGE_BYTES:
+            evidence.pop()
+            continue
+
         sources.append({
             "n": n,
-            "chunk_id": chunk_id,
+            "chunk_id": hit["chunk_id"],
             "document_id": hit["document_id"],
             "title": hit["title"],
             "source_url": hit["source_url"],
@@ -52,32 +96,16 @@ def build_messages(
             "page": hit["page"],
         })
 
-    safe_history = []
-
-    for message in history or []:
-        if message["role"] not in ("user", "assistant"):
-            raise ValueError("Invalid history role")
-
-        safe_history.append({
+    # Add the most recent conversation history
+    # using the remaining message budget.
+    for message in reversed(history or []):
+        safe_history.insert(0, {
             "role": message["role"],
             "content": message["content"],
         })
 
-    payload = {
-        "question": question.strip(),
-        "history": safe_history,
-        "retrieved_evidence": evidence,
-    }
+        if message_bytes(make_messages()) > MAX_MESSAGE_BYTES:
+            safe_history.pop(0)
+            break
 
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {
-            "role": "user",
-            "content": json.dumps(
-                payload,
-                ensure_ascii=False,
-            ),
-        },
-    ]
-
-    return messages, sources
+    return make_messages(), sources
