@@ -128,13 +128,44 @@ API keys must never be committed to this repository.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Project Status
+## Project Status - Checkpoint 1
 
-Planning, repository setup and data collection.
+The core RAG pipeline and chatbot have been implemented.
 
-The application has not yet been implemented.
-Installation and execution instructions will be added
-as development progresses.
+- 129 approved documents ingested.
+- 2,718 document chunks generated.
+- BM25 and semantic hybrid retrieval.
+- Grounded answers with citations.
+- Refusal handling.
+- FastAPI backend and Streamlit frontend.
+
+## How to Run
+
+Requirements: Python 3.12 and a valid Groq API key.
+
+1. Create and activate a Python virtual environment.
+2. Install dependencies:
+
+       python -m pip install -r requirements.txt
+
+3. Configure GROQ_API_KEY and GROQ_MODEL in a local .env file.
+4. Ensure approved source documents are available.
+5. If the processed data and index are missing, run:
+
+       python -m src.ingestion.run
+       python -m src.retrieval.build_index
+
+6. Start the backend:
+
+       python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+
+7. In a separate terminal, activate the environment and run:
+
+       python -m streamlit run frontend/app.py
+
+8. Open http://localhost:8501.
+
+Keep both terminals running. Never commit API credentials.
 
 ## Disclaimer
 
